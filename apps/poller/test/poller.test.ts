@@ -287,6 +287,7 @@ describe("candidate portal", () => {
     const cand = (name: string) => ({ candNo: 1, name, party: "無", gender: "女", img: "" });
     let files: Record<string, unknown> = {
       "cand/C1/63000.json": { C1: [cand("甲")] },
+      "cand/C1/64000.json": { C1: [cand("H5ACEpZg9V+qILBGoy3arw==")] },
       // 2026 苗栗縣 shape: voterType and numberElected null
       "cand/T/10005.json": { T: [1, 7, 8].map(n => ({ areaCode: String(n).padStart(2, "0"), voterType: null, numberElected: null, cands: [cand("乙")] })) },
     };

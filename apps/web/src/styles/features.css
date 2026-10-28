@@ -577,6 +577,9 @@ body.is-standby .registered {
 .registered-list span { grid-area: party; font-size: 12px; color: var(--ink-2); }
 .registered-list small { grid-area: date; align-self: center; color: var(--ink-3); white-space: nowrap; }
 .registered-list .dossier-tab { grid-area: file; justify-self: end; margin-top: 4px; }
+.registered-list li.official { grid-template-columns: 46px auto minmax(0, 1fr) auto; grid-template-areas: "photo no name file" "photo no party file"; align-items: center; gap: 2px 10px; }
+.registered-list li.official .no { grid-area: no; }
+.registered-list li.official .dossier-tab { margin-top: 0; }
 .registered-source { margin: 10px 0 0; padding-top: 8px; border-top: 1px solid var(--frame); font-size: 11px; line-height: 1.5; color: var(--ink-2); }
 .registered-source a { color: var(--ink); text-underline-offset: 2px; }
 .standby-roster-link { display: inline-flex; align-items: center; min-height: 44px; margin: 2px 0 10px; padding: 0 14px; border: 1px solid var(--frame); border-radius: 4px; background: var(--board); color: var(--ink); font-size: 14px; font-weight: 700; text-decoration: none; }

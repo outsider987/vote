@@ -100,8 +100,12 @@ export async function importCandidates(config: PollerConfig, photos = false, fet
   const missing: string[] = [];
   // the CEC publishes county by county, so an unpublished list is skipped instead of discarding the rest
   const getPublished = async (path: string): Promise<unknown> => {
-    try { return await getJson(path); }
-    catch (error) {
+    try {
+      const payload = await getJson(path);
+      // seen 2026-10-28: some counties' names arrive as base64 ciphertext; never show those as names
+      if (/"name":"[A-Za-z0-9+/]{22,}={0,2}"/.test(JSON.stringify(payload))) { missing.push(`${path} (encrypted names)`); return undefined; }
+      return payload;
+    } catch (error) {
       if (!(error instanceof HttpError && error.status === 404)) throw error;
       missing.push(path);
       return undefined;
@@ -160,6 +164,8 @@ export async function importCandidates(config: PollerConfig, photos = false, fet
       const relative = photoPath(job.img);
       const output = join(config.outDir, "photos", relative.slice("portrait/cand/".length));
       const bytes = await fetcher.get(new URL(relative, base).href);
+      // a CDN redirect hands back its homepage instead of the image
+      if (bytes[0] !== 0xff || bytes[1] !== 0xd8) throw new Error("not a JPEG (redirected?)");
       await mkdir(dirname(output), { recursive: true });
       await writeFile(output, bytes);
       job.profile.photo = `photos/${relative.slice("portrait/cand/".length)}`;

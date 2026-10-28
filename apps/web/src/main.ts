@@ -162,7 +162,7 @@ function applyReplayCopy() {
 function applyStandbyCopy() {
   document.title = "開票所｜2026 地方選舉開票";
   $("brand-sub").innerHTML = '<span class="sub-long">2026 地方選舉・11 月 28 日 16:00 開票</span><span class="sub-short">2026・11/28 開票</span>';
-  setSourceNote("2026 開票預備", "登記名冊可查・開票後更新", `登記名冊可先查閱，正式候選名單待中選會公告；11 月 28 日開票後依中選會資料約每分鐘查詢，本頁每 ${Math.round(POLL_MS / 1000)} 秒檢查。`);
+  setSourceNote("2026 開票預備", "候選人號次可查・開票後更新", `已公告號次的縣市可查正式候選人，其餘先列登記名冊；11 月 28 日開票後依中選會資料約每分鐘查詢，本頁每 ${Math.round(POLL_MS / 1000)} 秒檢查。`);
   $("text-credit").textContent = `資料來源：中央選舉委員會。11 月 28 日 16:00 後約每分鐘檢查開票資料，本頁每 ${Math.round(POLL_MS / 1000)} 秒確認新資料；有新票數才更新，以中選會公告為準。${EMBLEM_CREDIT}`;
 }
 

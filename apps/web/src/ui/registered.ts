@@ -18,11 +18,62 @@ export async function initRegistered() {
     const data = await loadRegistered();
     if (data.status !== "registered-pending-review") throw new Error("unexpected registration status");
     let mode: "mayor" | "council" = "mayor";
+    if (app.counties.some((c) => c.mayor.candidates.length)) {
+      $("registered-eyebrow").textContent = "2026 地方選舉・中選會公告候選人";
+      $("registered-title").textContent = "候選人與號次";
+      $("registered-note").textContent = "已公告號次的縣市顯示正式候選人；尚未公告的縣市仍列 9 月 7 日登記名冊。";
+    }
     county.replaceChildren(...COUNTIES.map((item) => new Option(item.name, item.name)));
     county.value = "臺北市";
 
+    // once the CEC announces a county's roster (candidates.json), show it with ballot numbers instead of the registrations
+    const officialOf = (countyName: string) => {
+      const c = app.byCode.get(COUNTIES.find((item) => item.name === countyName)?.code ?? "");
+      if (!c) return null;
+      if (mode === "mayor") return c.mayor.candidates.length ? { label: `${countyName}長`, level: "mayor" as const, districtNo: undefined, candidates: c.mayor.candidates } : null;
+      if (!c.council.districts.length) return null;
+      const selected = district.value;
+      district.replaceChildren(...c.council.districts.map((d) => new Option(`第${Number(d.no)}選區${d.type === "區域" ? "" : `・${d.type}`}`, d.id)));
+      const d = c.council.districts.find((x) => x.id === selected) ?? c.council.districts[0]!;
+      district.value = d.id;
+      return { label: `${countyName}議員・第${Number(d.no)}選區`, level: "council" as const, districtNo: Number(d.no), candidates: d.candidates };
+    };
+
+    const renderOfficial = (countyName: string, official: NonNullable<ReturnType<typeof officialOf>>) => {
+      summary.textContent = `${official.label}・${official.candidates.length} 位候選人`;
+      list.replaceChildren(...official.candidates.map((candidate) => {
+        const item = document.createElement("li");
+        item.className = "official";
+        item.style.setProperty("--c", partyOf(candidate.party).color);
+        const photo = document.createElement("div");
+        photo.className = "photo";
+        if (candidate.photo) photo.innerHTML = `<img src="${candidate.photo}" alt="" loading="lazy" decoding="async">`;
+        const no = document.createElement("b");
+        no.className = "no";
+        no.textContent = String(candidate.no);
+        no.setAttribute("aria-label", `${candidate.no} 號`);
+        const name = document.createElement("strong");
+        name.textContent = candidate.name;
+        const party = document.createElement("span");
+        party.innerHTML = `<i class="chip" style="--c:${partyOf(candidate.party).color}"></i>`;
+        party.append(partyLabel(candidate.party));
+        item.append(photo, no, name, party);
+        const person = recordsOf(official.level, countyName, candidate.name, official.districtNo);
+        if (person) {
+          item.insertAdjacentHTML("beforeend", dossierTab(person, "", candidate.name));
+          item.lastElementChild!.addEventListener("click", (event) => {
+            openDossier(person, `${official.label}・${partyLabel(candidate.party)}`, event.currentTarget as HTMLElement);
+          });
+        }
+        return item;
+      }));
+    };
+
     const render = () => {
       const countyName = county.value;
+      $("registered-district-wrap").hidden = mode !== "council";
+      const official = officialOf(countyName);
+      if (official) return renderOfficial(countyName, official);
       const inCounty = data[mode].filter((candidate) => candidate.county === countyName);
       $("registered-district-wrap").hidden = mode !== "council";
       if (mode === "council") {

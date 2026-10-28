@@ -62,7 +62,13 @@ const rosterOf = (t: RaceTally | undefined): Candidate[] =>
   }));
 
 const rosterOfProfiles = (list: CandidateProfile[] | undefined): Candidate[] =>
-  [...(list ?? [])].sort((a, b) => a.no - b.no).map((x) => ({ no: x.no, name: clean(decodeName(x.name)), party: clean(x.party) }));
+  [...(list ?? [])].sort((a, b) => a.no - b.no).map((x) => ({
+    no: x.no, name: clean(decodeName(x.name)), party: clean(x.party), birth: x.birth, birthplace: x.birthplace, gender: x.gender,
+  }));
+
+/** Portraits shrunk into the site by scripts/prepare_2026_portraits.py: present exactly when the profile has a photo. */
+const withPhotos = (roster: Candidate[], profiles: CandidateProfile[] | undefined, prefix: string): Candidate[] =>
+  roster.map((x) => (profiles?.some((p) => p.no === x.no && p.photo) ? { ...x, photo: `/portraits/2026/${prefix}${x.no}.webp` } : x));
 
 const districtOrder = (a: string, b: string) => {
   const [, ta, na] = a.split("-"), [, tb, nb] = b.split("-");
@@ -82,7 +88,7 @@ export function buildLive(snap: LiveResults, mayorFile: MayorFile, councilFile: 
     const old = m22.get(info.code);
     const tally = snap.mayors[info.code];
     // results.json is authoritative; the imported candidate list covers races the poller hasn't fetched yet
-    const candidates = tally?.candidates.length ? rosterOf(tally) : rosterOfProfiles(list?.mayors[info.code]);
+    const candidates = withPhotos(tally?.candidates.length ? rosterOf(tally) : rosterOfProfiles(list?.mayors[info.code]), list?.mayors[info.code], `C1/${info.code}/`);
     const electors = old?.electors ?? 100_000;
     const mayor: Race = {
       kind: "mayor",
@@ -114,7 +120,7 @@ export function buildLive(snap: LiveResults, mayorFile: MayorFile, councilFile: 
       const seats = seatsOf(id);
       // an unknown district gets the county electorate in proportion to its seats
       const dElectors = prev?.electors ?? Math.round((electors * seats) / Math.max(1, seatsTotal));
-      const dc = t?.candidates.length ? rosterOf(t) : rosterOfProfiles(list?.councils[id]?.candidates);
+      const dc = withPhotos(t?.candidates.length ? rosterOf(t) : rosterOfProfiles(list?.councils[id]?.candidates), list?.councils[id]?.candidates, `T/${info.code}/${legis}-${no}-`);
       return {
         kind: "district",
         key: id,

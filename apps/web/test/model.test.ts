@@ -153,12 +153,14 @@ describe("buildLive", () => {
   it("fills races the poller hasn't fetched yet from candidates.json", () => {
     const withList = buildLive(snap, mayors, councils, {
       schema: 1, election: "2026-local", generatedAt: "", source: "",
-      mayors: { "63000": [{ no: 2, name: "乙", party: "中國國民黨" }, { no: 1, name: "甲", party: "民主進步黨" }] },
-      councils: { "63000-T1-01": { county: "63000", type: "區域", no: "01", seats: 12, candidates: [{ no: 1, name: "丙", party: "無" }] } },
+      mayors: { "63000": [{ no: 2, name: "乙", party: "中國國民黨" }, { no: 1, name: "甲", party: "民主進步黨", photo: "photos/C1/63000/x.jpg" }] },
+      councils: { "63000-T1-01": { county: "63000", type: "區域", no: "01", seats: 12, candidates: [{ no: 1, name: "丙", party: "無", photo: "photos/T/63000/y.jpg" }] } },
     });
     const tp = withList.find((c) => c.code === "63000")!;
     expect(tp.mayor.candidates.map((x) => x.name)).toEqual(["甲", "乙"]);
     expect(tp.council.districts.map((d) => [d.id, d.seats])).toEqual([["63000-T1-01", 12]]);
+    expect(tp.mayor.candidates.map((x) => x.photo)).toEqual(["/portraits/2026/C1/63000/1.webp", undefined]);
+    expect(tp.council.districts[0]!.candidates[0]!.photo).toBe("/portraits/2026/T/63000/T1-01-1.webp");
   });
 
   it("treats results from another election as a rehearsal", () => {
