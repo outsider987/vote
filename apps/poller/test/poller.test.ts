@@ -282,6 +282,30 @@ describe("candidate portal", () => {
     });
   });
 
+  it("imports the counties already published and never shrinks an existing roster", async () => {
+    const root = await mkdtemp(join(process.cwd(), "test", "run-"));
+    const cand = (name: string) => ({ candNo: 1, name, party: "無", gender: "女", img: "" });
+    let files: Record<string, unknown> = {
+      "cand/C1/63000.json": { C1: [cand("甲")] },
+      // 2026 苗栗縣 shape: voterType and numberElected null
+      "cand/T/10005.json": { T: [1, 7, 8].map(n => ({ areaCode: String(n).padStart(2, "0"), voterType: null, numberElected: null, cands: [cand("乙")] })) },
+    };
+    const fetcher = { text: async (url: string) => {
+      const body = files[url.slice("http://cec.test/".length)];
+      return body ? JSON.stringify(body) : "<html>homepage</html>";
+    } } as unknown as PoliteFetcher;
+    try {
+      const c = { ...config(root), candidateBaseUrl: "http://cec.test/" };
+      expect(await importCandidates(c, false, fetcher)).toBe("written");
+      const list = await readJson<{ mayors: object; councils: object }>(join(c.outDir, "candidates.json"));
+      expect(Object.keys(list.mayors)).toEqual(["63000"]);
+      expect(Object.keys(list.councils)).toEqual(["10005-T1-01", "10005-T2-07", "10005-T3-08"]);
+      files = { "cand/C1/63000.json": files["cand/C1/63000.json"] };
+      expect(await importCandidates(c, false, fetcher)).toBe("not-published");
+      expect(Object.keys((await readJson<{ councils: object }>(join(c.outDir, "candidates.json"))).councils)).toHaveLength(3);
+    } finally { await rm(root, { recursive: true, force: true }); }
+  });
+
   it("exits cleanly when candidate lists have not been published", async () => {
     const root = await mkdtemp(join(process.cwd(), "test", "run-"));
     const mock = await startMock({ port: 0 });

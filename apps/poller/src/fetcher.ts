@@ -87,6 +87,8 @@ export class PoliteFetcher {
               throw new HttpError(response.status, url, Number.isFinite(retryAfter) ? Math.max(0, retryAfter) : 0);
             }
             const data = Buffer.from(await response.arrayBuffer());
+            // a CDN redirect (e.g. to the homepage) is not this URL's content; caching it would 304 it back forever
+            if (response.redirected) { this.hosts.delete(host); return data; }
             entry.body = data.toString("base64");
             entry.etag = response.headers.get("etag") ?? undefined;
             entry.lastModified = response.headers.get("last-modified") ?? undefined;

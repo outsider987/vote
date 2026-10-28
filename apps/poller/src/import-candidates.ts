@@ -2,7 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { COUNTIES, districtId, type CandidateList, type CandidateProfile, type CouncilDistrict } from "@vote/shared";
 import { flags, loadConfig, type PollerConfig } from "./config.js";
-import { writeJsonAtomic } from "./data.js";
+import { readJson, writeJsonAtomic } from "./data.js";
 import { HttpError, PoliteFetcher } from "./fetcher.js";
 
 type ObjectValue = Record<string, unknown>;
@@ -46,6 +46,10 @@ export function parseMayorPayload(value: unknown, code = "C1"): CandidateProfile
 }
 
 const voterType: Record<string, "T1" | "T2" | "T3"> = { "01": "T1", "03": "T2", "02": "T3" };
+// shortcut: the 2026 苗栗縣 file left voterType null (seen 2026-10-28), so its indigenous districts follow 2022; drop once the CEC fills it in
+const nullVoterType: Record<string, "T2" | "T3"> = { "10005-07": "T2", "10005-08": "T3" };
+const prefixOf = (row: ObjectValue, code: string, county: string, no: string): "T1" | "T2" | "T3" | undefined =>
+  /^T[123]$/.test(code) ? code as "T1" | "T2" | "T3" : row.voterType === null ? nullVoterType[`${county}-${no}`] ?? "T1" : voterType[String(row.voterType ?? "")];
 
 export function parseCouncilPayload(value: unknown, code: string, county: string): Record<string, CouncilDistrict> {
   const rows = list(value, code);
@@ -54,7 +58,7 @@ export function parseCouncilPayload(value: unknown, code: string, county: string
   for (const row of rows) {
     if (!object(row)) throw new Error(`Unknown council JSON structure for ${county}: ${JSON.stringify(row).slice(0, 300)}`);
     const no = String(row.areaCode ?? row.areaNo ?? "").padStart(2, "0");
-    const prefix = /^T[123]$/.test(code) ? code as "T1" | "T2" | "T3" : voterType[String(row.voterType ?? "")];
+    const prefix = prefixOf(row, code, county, no);
     const candidates = row.cands ?? row.candidates;
     if (!/^\d{2}$/.test(no) || !prefix || !Array.isArray(candidates)) {
       throw new Error(`Unknown council district JSON structure for ${county}/${code}: ${JSON.stringify(row).slice(0, 300)}`);
@@ -85,10 +89,24 @@ export async function importCandidates(config: PollerConfig, photos = false, fet
     const url = new URL(path, base).href;
     const body = await fetcher.text(url);
     try { return JSON.parse(body); }
-    catch { throw new Error(`Invalid candidate JSON at ${url}`); }
+    catch {
+      // the CEC CDN may 307 an unpublished file to its homepage instead of answering 404
+      if (body.trimStart().startsWith("<")) throw new HttpError(404, url);
+      throw new Error(`Invalid candidate JSON at ${url}`);
+    }
   };
   const result: CandidateList = { schema: 1, election: config.election, generatedAt: new Date().toISOString(), source: base, mayors: {}, councils: {} };
   const photoJobs: { profile: CandidateProfile; img: string }[] = [];
+  const missing: string[] = [];
+  // the CEC publishes county by county, so an unpublished list is skipped instead of discarding the rest
+  const getPublished = async (path: string): Promise<unknown> => {
+    try { return await getJson(path); }
+    catch (error) {
+      if (!(error instanceof HttpError && error.status === 404)) throw error;
+      missing.push(path);
+      return undefined;
+    }
+  };
   try {
     for (const county of COUNTIES) {
       let types: string[] = [];
@@ -99,13 +117,16 @@ export async function importCandidates(config: PollerConfig, photos = false, fet
         if (!(error instanceof HttpError && error.status === 404)) throw error;
       }
       const mayorCode = types.find(x => /^C\d+$/.test(x)) ?? "C1";
-      const mayorPayload = await getJson(`cand/${mayorCode}/${county.code}.json`);
-      result.mayors[county.code] = parseMayorPayload(mayorPayload, mayorCode);
-      if (photos) collectPhotos(mayorPayload, mayorCode, result.mayors[county.code], photoJobs);
+      const mayorPayload = await getPublished(`cand/${mayorCode}/${county.code}.json`);
+      if (mayorPayload !== undefined) {
+        result.mayors[county.code] = parseMayorPayload(mayorPayload, mayorCode);
+        if (photos) collectPhotos(mayorPayload, mayorCode, result.mayors[county.code]!, photoJobs);
+      }
       const councilCodes = types.filter(x => /^T(?:[123])?$/.test(x));
       if (!councilCodes.length) councilCodes.push("T");
       for (const code of councilCodes) {
-        const payload = await getJson(`cand/${code}/${county.code}.json`);
+        const payload = await getPublished(`cand/${code}/${county.code}.json`);
+        if (payload === undefined) continue;
         const districts = parseCouncilPayload(payload, code, county.code);
         for (const [id, district] of Object.entries(districts)) {
           if (result.councils[id]) throw new Error(`Duplicate council district ${id}`);
@@ -116,19 +137,23 @@ export async function importCandidates(config: PollerConfig, photos = false, fet
           for (const row of rows) {
             if (!object(row)) continue;
             const no = String(row.areaCode ?? row.areaNo ?? "").padStart(2, "0");
-            const prefix = /^T[123]$/.test(code) ? code as "T1" | "T2" | "T3" : voterType[String(row.voterType ?? "")];
+            const prefix = prefixOf(row, code, county.code, no);
             if (prefix && Array.isArray(row.cands ?? row.candidates)) collectPhotos(row.cands ?? row.candidates, undefined, result.councils[districtId(county.code, prefix, no)]!.candidates, photoJobs);
           }
         }
       }
     }
   } catch (error) {
-    if (error instanceof HttpError && error.status === 404) {
-      console.log(`Candidate lists are not published yet: ${error.url}`);
-      return "not-published";
-    }
     console.error(`Candidate import failed: ${error instanceof Error ? error.message : String(error)}`);
     throw error;
+  }
+  if (missing.length) console.log(`Candidate lists not published yet: ${missing.join(", ")}`);
+  if (!Object.keys(result.mayors).length && !Object.keys(result.councils).length) return "not-published";
+  // a throttled or half-published run must not shrink a roster that is already out
+  const previous = await readJson<CandidateList>(join(config.outDir, "candidates.json")).catch(() => undefined);
+  if (previous?.election === result.election && (Object.keys(result.mayors).length < Object.keys(previous.mayors).length || Object.keys(result.councils).length < Object.keys(previous.councils).length)) {
+    console.log(`Kept the existing candidates.json: this run found fewer races than it has`);
+    return "not-published";
   }
   if (photos) await Promise.all(photoJobs.map(async job => {
     try {

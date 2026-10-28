@@ -54,6 +54,8 @@ async function publishIfChanged() {
   if (stamp === lastStat) return false;
   const bodies = files.map((f) => readFileSync(join(outDir, f)));
   const docs = files.map((f, i) => check(f, bodies[i]));
+  // a leftover replay results.json beside a new roster would put old final numbers on the live site
+  if (new Set(docs.map((d) => d.election)).size > 1) throw new Error(`${files.join(" and ")} are from different elections: ${docs.map((d) => d.election).join(" vs ")}`);
   const snap = files[0] === "results.json" ? docs[0] : null;
   const hash = createHash("sha256").update(Buffer.concat(bodies)).digest("hex");
   if (hash === published) { lastStat = stamp; return false; }
