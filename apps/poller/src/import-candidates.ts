@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { access, mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { COUNTIES, districtId, type CandidateList, type CandidateProfile, type CouncilDistrict } from "@vote/shared";
 import { flags, loadConfig, type PollerConfig } from "./config.js";
@@ -160,16 +160,21 @@ export async function importCandidates(config: PollerConfig, photos = false, fet
     return "not-published";
   }
   if (photos) await Promise.all(photoJobs.map(async job => {
+    let output = "";
     try {
       const relative = photoPath(job.img);
-      const output = join(config.outDir, "photos", relative.slice("portrait/cand/".length));
+      output = join(config.outDir, "photos", relative.slice("portrait/cand/".length));
       const bytes = await fetcher.get(new URL(relative, base).href);
       // a CDN redirect hands back its homepage instead of the image
       if (bytes[0] !== 0xff || bytes[1] !== 0xd8) throw new Error("not a JPEG (redirected?)");
       await mkdir(dirname(output), { recursive: true });
       await writeFile(output, bytes);
       job.profile.photo = `photos/${relative.slice("portrait/cand/".length)}`;
-    } catch (error) { console.error(`Portrait ${job.img}: ${error instanceof Error ? error.message : String(error)}`); }
+    } catch (error) {
+      // a throttled rerun keeps the portrait an earlier run already saved
+      if (output && await access(output).then(() => true, () => false)) job.profile.photo = `photos/${photoPath(job.img).slice("portrait/cand/".length)}`;
+      else console.error(`Portrait ${job.img}: ${error instanceof Error ? error.message : String(error)}`);
+    }
   }));
   await writeJsonAtomic(join(config.outDir, "candidates.json"), result);
   console.log(`Wrote ${join(config.outDir, "candidates.json")}: ${Object.keys(result.mayors).length} mayors, ${Object.keys(result.councils).length} council districts`);

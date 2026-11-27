@@ -307,6 +307,25 @@ describe("candidate portal", () => {
     } finally { await rm(root, { recursive: true, force: true }); }
   });
 
+  it("keeps a saved portrait when a rerun is redirected", async () => {
+    const root = await mkdtemp(join(process.cwd(), "test", "run-"));
+    const jpeg = Buffer.from([0xff, 0xd8, 0xff]);
+    let photo: Buffer = jpeg;
+    const fetcher = {
+      text: async (url: string) => url.endsWith("cand/C1/63000.json") ? JSON.stringify({ C1: [{ candNo: 1, name: "甲", party: "無", gender: "女", img: "/json/portrait/cand/C1/63000/63000000000001.jpg" }] }) : "<html>homepage</html>",
+      get: async () => photo,
+    } as unknown as PoliteFetcher;
+    try {
+      const c = { ...config(root), candidateBaseUrl: "http://cec.test/" };
+      const first = async () => (await readJson<{ mayors: Record<string, { photo?: string }[]> }>(join(c.outDir, "candidates.json"))).mayors["63000"]![0]!.photo;
+      await importCandidates(c, true, fetcher);
+      expect(await first()).toBe("photos/C1/63000/63000000000001.jpg");
+      photo = Buffer.from("<html>homepage</html>");
+      await importCandidates(c, true, fetcher);
+      expect(await first()).toBe("photos/C1/63000/63000000000001.jpg");
+    } finally { await rm(root, { recursive: true, force: true }); }
+  });
+
   it("exits cleanly when candidate lists have not been published", async () => {
     const root = await mkdtemp(join(process.cwd(), "test", "run-"));
     const mock = await startMock({ port: 0 });
