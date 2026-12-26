@@ -130,6 +130,15 @@ describe("CEC parsing and identifiers", () => {
     expect(parsed.value.updatedAt).toBe("2022-11-26T23:53:49+08:00");
   });
 
+  it("reads a certified page as fully counted although its station counter is back at 0", async () => {
+    const html = await readFile(new URL("./fixtures/current/2026-mayor-63000-certified.html", import.meta.url), "utf8");
+    const page = parseCandidateVotes(html, 2026);
+    expect(page.ok && page.value.stations).toEqual({ reported: 1790, total: 1790 });
+    expect(page.ok && page.value.candidates.find(c => c.mark === "elected")).toMatchObject({ no: 5, name: "蔣萬安", votes: 781665 });
+    const waiting = parseCandidateVotes(html.replace(/<td class="numeric">\s*[\d,]+/g, '<td class="numeric">0'), 2026);
+    expect(waiting.ok && waiting.value.stations.reported).toBe(0);
+  });
+
   it("rejects a real referendum fragment as a candidate race", async () => {
     const html = await readFile(new URL("./fixtures/current/F1-00000000000000000.html", import.meta.url), "utf8");
     const result = parseCandidateVotes(html, 2025);

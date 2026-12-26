@@ -68,7 +68,9 @@ export function parseCandidateVotes(html: string, year: number): ParseResult {
   if (!candidates.length && reported > 0) return { ok: false, error: { code: "MARKUP", message: "No candidates on a reported race" } };
   if (new Set(candidates.map(c => c.no)).size !== candidates.length) return { ok: false, error: { code: "MARKUP", message: "Duplicate ballot numbers" } };
   try {
-    const value: RaceTally = { stations: { reported, total }, updatedAt: date(text, year), seats: seatCount, candidates };
+    // Once the results are certified the commission sets the station counter back to 0 and keeps the votes.
+    const counted = reported === 0 && candidates.some(c => c.votes > 0) ? total : reported;
+    const value: RaceTally = { stations: { reported: counted, total }, updatedAt: date(text, year), seats: seatCount, candidates };
     if (womenSeats !== undefined) value.womenSeats = womenSeats;
     return { ok: true, value };
   } catch {

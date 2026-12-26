@@ -205,11 +205,19 @@ function applyLiveCopy(live: LiveSource) {
     $("intro-line").textContent = "彩排資料，非即時開票";
     return;
   }
+  if (snap.stage === "final") {
+    document.title = "開票所｜2026 地方選舉結果";
+    $("brand-sub").innerHTML = '<span class="sub-long">2026 地方選舉・開票結果</span><span class="sub-short">2026 開票結果</span>';
+    $("text-credit").textContent = `資料來源：中央選舉委員會開票網站，以中選會公告為準。${emblems}`;
+    setSourceNote("2026 開票結果", "中選會資料・已全部開完", "票數與當選結果來自中選會，已全部開完。");
+    $("intro-line").textContent = "開票結束";
+    return;
+  }
   document.title = "開票所｜2026 地方選舉即時開票";
   $("brand-sub").innerHTML = '<span class="sub-long">2026 地方選舉・即時開票</span><span class="sub-short">2026 即時開票</span>';
   $("text-credit").textContent = `資料來源：中央選舉委員會開票網站。約每分鐘檢查來源，本頁每 ${Math.round(POLL_MS / 1000)} 秒確認新資料；有新票數才更新，以中選會公告為準。${emblems}`;
   setSourceNote("2026 即時開票", `中選會資料・每 ${Math.round(POLL_MS / 1000)} 秒檢查`, `依中選會資料約每分鐘查詢；本頁每 ${Math.round(POLL_MS / 1000)} 秒檢查，有新票數才更新。`);
-  $("intro-line").textContent = snap.stage === "prior" ? "16:00 開始開票" : snap.stage === "final" ? "開票結束" : "即時開票中";
+  $("intro-line").textContent = snap.stage === "prior" ? "16:00 開始開票" : "即時開票中";
 }
 
 async function boot() {
