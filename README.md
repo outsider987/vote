@@ -12,8 +12,9 @@ npm workspaces monorepo，需要 Node 24、npm 11。
 |---|---|
 | `apps/web` | 前端：Vite + TypeScript + three.js 靜態網站 |
 | `apps/poller` | 後端：抓中選會開票網頁，輸出 `results.json`；也負責候選人名單匯入與本機模擬開票站（詳見 [apps/poller/README.md](apps/poller/README.md)） |
+| `apps/mcp` | MCP 伺服器：讓 Claude 等 AI 直接查 2022、2026 的結果（縣市長、鄉鎮得票、議員、找人）。只能查，不含照片、生日、判決。本機 `npm run dev -w @vote/mcp`，部署 `npm run deploy:mcp`，網址加 `/mcp` |
 | `packages/shared` | 前後端共用的資料契約（`LiveResults`、`RaceTally`、`CandidateList`、22 縣市代碼） |
-| `data/` | 2022 年真實結果、2026 年登記名冊、行政區 TopoJSON、黨徽等資料來源；`scripts/` 是產生這些檔案的 Python 腳本 |
+| `data/` | 2022 年與 2026 年真實結果、2026 年登記名冊、行政區 TopoJSON、黨徽等資料來源；`scripts/` 是產生這些檔案的 Python 腳本 |
 | `drafts/` | 早期視覺草稿 A–H；H「開票所」是正式版的前身，保留作參考 |
 | `PRODUCT.md`、`DESIGN.md` | 產品定位與視覺設計系統 |
 

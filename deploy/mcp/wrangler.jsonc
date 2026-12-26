@@ -1,0 +1,8 @@
+{
+  // The MCP server: read-only questions about the results in data/. No storage, no secrets, no login.
+  // Deployed by scripts/deploy-mcp.mjs.
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "vote-mcp",
+  "main": "../../apps/mcp/src/index.ts",
+  "compatibility_date": "2026-09-01"
+}

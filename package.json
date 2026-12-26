@@ -14,6 +14,7 @@
     "mock-cec": "npm run mock-cec -w @vote/poller --",
     "import-candidates": "npm run import-candidates -w @vote/poller --",
     "deploy:site": "node scripts/deploy-site.mjs",
+    "deploy:mcp": "node scripts/deploy-mcp.mjs",
     "test": "npm test --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present"
   },

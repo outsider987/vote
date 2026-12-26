@@ -13,3 +13,4 @@ drafts/**/preview.webm
 deploy/live/public/
 # this project's Cloudflare credentials
 deploy/.env
+.wrangler/
